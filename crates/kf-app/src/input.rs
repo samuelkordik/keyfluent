@@ -29,11 +29,11 @@ pub struct Input {
 impl Input {
     /// Cmd-Shift-P on Mac, Ctrl-Shift-P elsewhere, with Option as Meta.
     pub fn defaults(mac: bool) -> Self {
-        Self::new(
-            mac,
-            KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::SHIFT, K::P),
-            true,
-        )
+        Self::new(mac, Self::default_pause(), true)
+    }
+
+    pub fn default_pause() -> KeyboardShortcut {
+        KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::SHIFT, K::P)
     }
 
     pub fn new(mac: bool, mut pause: KeyboardShortcut, option_as_meta: bool) -> Self {

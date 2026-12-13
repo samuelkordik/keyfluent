@@ -203,6 +203,11 @@ impl Tmux {
         &self.server
     }
 
+    pub fn repeat_remaining(&self, at: Duration) -> Option<Duration> {
+        let elapsed = at.saturating_sub(self.repeat.as_ref()?.since);
+        (elapsed < REPEAT_TIME).then(|| REPEAT_TIME - elapsed)
+    }
+
     /// The prefix key was pressed and the next key will be looked up in the
     /// `prefix` table. (Not set during a `-r` repeat window.)
     pub fn prefix_pending(&self) -> bool {

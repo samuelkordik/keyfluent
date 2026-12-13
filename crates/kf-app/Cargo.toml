@@ -17,7 +17,8 @@ kf-core = { version = "0.1.0", path = "../kf-core" }
 kf-tmux = { version = "0.1.0", path = "../kf-tmux" }
 
 [dev-dependencies]
-egui_kittest = { version = "0.37", features = ["eframe"] }
+egui_kittest = { version = "0.37", features = ["eframe", "wgpu"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 
 [lib]
 path = "src/lib.rs"
