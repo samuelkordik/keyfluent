@@ -3,6 +3,7 @@
 // Linked now so the dependency graph matches the plan; used from P1 onward.
 use kf_tmux as _;
 
+pub mod input;
 pub mod probe;
 
 /// Window title.
