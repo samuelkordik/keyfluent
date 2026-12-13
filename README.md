@@ -1,18 +1,18 @@
 # Keyfluent
 
-Learn keyboard shortcuts by doing. Keyfluent shows you a goal (for example, "split this pane
-side by side"), and you press the keys that get you there in a realistic simulator. It times
-you, grades you, and schedules reviews with spaced repetition (FSRS), so a few minutes a day
-turns the keys into muscle memory.
+Keyfluent is an offline desktop shortcut trainer in development. Start with an intent like
+“split this pane side by side” and practice the keys in a simulated tmux session. The goal is
+to build fluency in a few minutes a day, with spaced repetition (FSRS) and local progress.
 
-- **First pack: tmux.** From zero: panes, windows, copy mode, sessions. Teaches the stock
-  bindings, or your own imported from `tmux list-keys`.
-- **Next: Vim.**
-- Native desktop app (Rust + egui) for macOS, Windows and Linux, so every key reaches the
-  app. No account, no network; your progress stays on your computer.
+**Current build (P2).** The simulator, 17 Basics cards and learning engine run in tests.
+The desktop app opens a placeholder window or a key probe. The playable practice interface
+is [planned for P3](docs/superpowers/plans/2026-12-13-p3-practice.md).
 
-**Status:** foundation done (P0); no lessons yet. See [`STATUS.md`](STATUS.md), [`PLAN.md`](PLAN.md) and the
-[design](docs/superpowers/specs/2026-11-25-keyfluent-design.md).
+**Planned release.** A polished personal alpha on macOS comes first, followed by broader
+tmux lessons, custom bindings and public builds for macOS, Windows and Linux. Vim comes later.
+No account, telemetry or network access.
+
+[Status](STATUS.md) · [Roadmap](PLAN.md) · [Design](docs/superpowers/specs/2026-11-25-keyfluent-design.md)
 
 ## Build
 

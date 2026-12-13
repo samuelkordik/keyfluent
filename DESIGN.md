@@ -2,14 +2,24 @@
 
 <!-- Written by ux-plan. Later skills (ux-build, ux-refine, ux-audit) read this file. Keep it short and current. -->
 
-- **Updated:** 2026-11-25
-- **Status:** chosen (Samuel, 2026-11-25)
+- **Updated:** 2026-12-13 by Codex (GPT-6.3-astra), revision for review
+- **Status:** Arcade was chosen on November 25. Samuel will revisit it after playing P3b.
 - **Class:** native-desktop (Rust + egui 0.37)
 - **House style:** none; the project's own direction below
 - **Files:** `tokens.json` (default light theme + all non-color tokens), `tokens.dark.json` (default
   dark theme), `docs/design/themes/themes.json` (all 15 themes, generated and AA-checked by
   `build_themes.py`; `REPORT.md` lists every changed color), `docs/design/mockups.html` (key screens;
   screenshots in `docs/design/mockups-shots/`), history in `docs/design/directions.md`.
+
+## Review after playable practice
+
+Decision (Samuel, 2026-12-13) — Revisit the visual direction after playing. Hands-on experience may change which direction feels right.
+
+Decision (Codex GPT-6.3-astra, not reviewed, 2026-12-13) — Focus Quick practice by default, offer manual advance and reserve the modem for first launch. These defaults reduce friction for short daily visits.
+
+Use existing tokens for a legible P3a–b prototype. On the Mac, compare split, rename, recovery and session end against the mockups. Ask what helped reading, what distracted, and what would make returning tomorrow appealing. Samuel can keep, refine or replace Arcade. Record the choice and update tokens and mockups before P3d. The visual treatments below are candidates until then.
+
+The alpha needs a coherent light and dark pair, clear keyboard focus, readable terminal and goal at minimum size and enlarged text, and quiet, reduced-motion operation. Check these during P3. Expand the catalog in P5b. Historical mockups illustrate the original direction. The revised interaction rules below take precedence.
 
 ## 1. Product and users
 A native desktop app that teaches keyboard shortcuts by doing: it shows a goal, you press the keys
@@ -19,7 +29,7 @@ laptop), then complete beginners. A few minutes once or twice a day, on a laptop
 (minimum window 1000 × 700), keyboard first.
 
 ## 2. Primary tasks
-1. Do today's practice: Today → Start → cards → session end. Daily. Done without reading anything.
+1. Do today's practice: Today → Quick or Daily → cards → session end. Daily. Done without reading anything.
 2. Learn a new card (show → guided → recall). Most sessions. The beginner knows what to press.
 3. Understand a miss: what went wrong and the shortest route. Every miss. No shame.
 4. See progress and pick a card to practice. Weekly.
@@ -78,14 +88,14 @@ Values live in `tokens.json` / `tokens.dark.json` and `themes.json`. Sizes are e
 
 ## 6. Layout and responsive behavior
 Desktop only. Minimum window 1000 × 700; designed there first. Wider: the practice terminal grows
-(goal panel fixed at 190 pt); Today and Session end stay centered; the stage grid wraps tiles.
+(goal panel initially 190 pt, expandable via click or Pause → Enlarge goal); Today and Session end stay centered; the stage grid wraps tiles.
 Taller: the terminal grows. In-app zoom `Cmd/Ctrl +/-` (outside practice) scales all tokens.
 
 ## 7. Key screens
 Mockups at 1000 × 700: `docs/design/mockups.html`.
 
 ### Launch
-Black window, a dial-up modem handshake (~3 s; DTMF dial, answer tone, carrier "scramble") while
+First launch only by default. Later launches go straight to Today. Candidate intro uses a black window and a dial-up modem handshake (~3 s; DTMF dial, answer tone, carrier "scramble") while
 `CONNECT 33600` types out, then the title screen fades in. Any key skips. Sound off or launch sound
 off: no screen, straight to Today.
 
@@ -94,17 +104,19 @@ off: no screen, straight to Today.
  ═════ raster bars (red, orange, yellow) ═════
                K e y f l u e n t            ← Xenon 64, sine wave
    tmux · prefix [Ctrl]+[b] · 12 reviews due · 5 new cards
-               [▶ Start practice]           ← focus, Enter
+               [▶ Quick practice · up to 5] ← focus, Enter
+                  Daily practice
+                  Free practice
                   Progress
                   Preferences
               8 days this month
  ═════ raster bars (aqua, blue) ═════
  … TIP: PRESS CTRL-B, LET GO, THEN % … GREETINGS TO …   ← scroller, Krypton
- [⏎] Start  [F3] Progress  [F4] Preferences  [F1] About          [F8] Sound on
+ [⏎] Quick  [F3] Progress  [F4] Preferences  [F1] About          [F8] Sound on
 ```
-- Primary action: Start practice (Enter). Up/Down move; menu ticks play.
-- States: nothing due and no new cards ("All done for today. Next review: tomorrow, 4 cards." Start
-  becomes "Practice anyway"); first launch (the intro replaces the menu: what tmux is, what the prefix
+- Quick takes up to five distinct cards. Daily takes the full queue. Free is untimed, ungraded topic practice. Show only implemented menu items and shortcuts in the alpha.
+- Keep mute available on Today and in Pause. Persist it across launches. F8 belongs to the simulator during practice.
+- States: nothing due and no new cards (show the actual next due date if known and focus Free practice); first launch (the intro replaces the menu: what tmux is, what the prefix
   is, then straight into card 1); custom prefix ("Your prefix is Ctrl-a", spec §6.7); reduced motion
   (bars still, logo flat, scroller replaced by one static tip line); window unfocused (animation pauses).
 - Scroller content: rotating tips from the cards' `teach` text, then greetings to the theme and
@@ -124,16 +136,18 @@ off: no screen, straight to Today.
  keys [Ctrl]+[b] ◆ prefix on                          ●●●○○○○○○○○○○○○○○
  [⌃⇧P] Pause   Show me (in the pause menu)            every other key goes to tmux
 ```
-- No numbers row (card/your best/target hidden; the dots show position).
+- One dot per distinct card. Reuse it for introduction, correction and delayed retry. Include a shape or label for each state. Hide teaching keys and notes on Recall and graded attempts.
+- Start timing after first paint. Pause and focus loss freeze the clock until Resume. Keep play still while the learner is typing.
 - Result line (replaces nothing; appears above the keys row): `★★☆ GOOD 1.6 s · target 2.0 s
   [NEW BEST]  Enter: next card`; on a longer route adds `Shortest: [Ctrl]+[b] [%]`. Auto-advance
-  after 1 s or Enter.
+  after 1 s or Enter for ordinary success. Offer manual advance. Hold corrective feedback for Enter.
+- Alternative success: “Correct · You selected window 3. This card practices Ctrl-b n for Next window.” No stars or New best. Show the destination for last-pane moves.
 - Miss: `☆☆☆ AGAIN · here's how` → the start state resets, keys are shown and animated, one ungraded
-  retry; the dot turns red. No sad sound, just a soft low tone.
+  guided correction, then a separate delayed unaided retry. Mark the missed dot with a symbol. No sad sound, just a soft low tone.
 - States: introduction (show → guided → recall, teach note in Radon, keys visible in the goal panel);
   wild mode (goal panel shows only "?" and "from memory"); prefix pending; command prompt / copy mode
   (the terminal shows them as tmux does); OS-reserved key badge.
-- Pause menu (pause chord): Resume, Show me, Skip card, End session. A centered box-titled panel.
+- Pause menu (pause chord): Resume, Show me, Enlarge goal, Mute, Skip card, End session. A centered box-titled panel.
 
 ### Progress (stage select)
 Rows per category (label in the category color, Krypton caps), a 40 pt tile per card: `★` mature,
@@ -217,11 +231,11 @@ Sounds (all synthesized by Keyfluent), Software (Rust, egui, rs-fsrs, full open-
 1. **Title logo font:** Xenon title case still isn't right (Samuel, 2026-11-25). Revisit with
    `ui-ux:brand-identity` (P7, icon and wordmark). Build with Xenon until then.
 2. **Audio crate:** `rodio`/`cpal` (MIT/Apache) need a `cargo deny` license and no-network check, and
-   ALSA headers in the dev container. Check at P3 start.
+   ALSA headers in the dev container. Check before adding audio in P3d.
 3. **Links in About:** opening a link in the browser goes through the OS, not Keyfluent's network,
    but the "no network" promise is simpler with **Copy link** only. Proposed: Copy link.
 4. **Texture healing / ligatures:** egui 0.37 shapes text with harfrust and supports variable axes;
    confirm Monaspace texture healing (and Fira Code ligatures, which should be **off** in the
    terminal) in the first snapshot test.
 5. **Binary size:** bundled fonts add ~9.6 MB. Fine for a desktop app; could subset later.
-6. Copy for the first-launch intro and the scroller tips (written with P3/P5).
+6. Copy for the first-launch intro and the scroller tips (written in P3c–d).

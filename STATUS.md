@@ -1,14 +1,12 @@
-# Status (2026-11-26)
+# Keyfluent status · December 13, 2026
 
-**P0 (foundation) is done:** dev container (`bin/dev`), workspace (`kf-core`, `kf-tmux`,
-`kf-app`), key-probe window, `cargo deny` + CI, macOS build and verify scripts.
+**P0–P2 complete on main. P3a is next.** See the [implementation handoff](PROGRESS-NOTES.md). **No P3 code has landed.** The desktop window shows the name and version. The separate key probe works. Practice is playable only through automated simulations so far.
 
-2026-11-25: **P1 (core + tmux simulator) is done** on branch `p1-core-tmux`, with 17 Basics cards.
+- The [Basics pack](crates/kf-tmux/cards/basics.toml) has 17 tested pane and window cards.
+- The [session tests](crates/kf-tmux/tests/session.rs) exercise grading, scheduling, save/reload and summaries. They are the P2 baseline. P3 changes how alternative solutions affect shortcut credit.
+- At code revision `c1c2632`, formatting, Clippy with warnings denied and all 211 workspace tests passed in the development container. The dependency audit was not rerun during the review.
+- The [Mac probe](reference/mac-key-probe-2026-11-25.md) checked raw events on one keyboard layout. Playable practice still needs hands-on verification.
 
-2026-11-26: **P2 (learning engine) is done** on branch `p2-learning-engine`: grading (stars, Ruling 16
-cap), personal reaction time, FSRS scheduling and mastery bands, prefs and storage (`prefs.json`,
-`progress.json`, `reviews.jsonl`), session building and running, combo, session summary and
-calendar stats, all in `kf-core`. `crates/kf-tmux/tests/session.rs` runs whole sessions over the
-Basics pack end to end and is the reference wiring for the app.
+**Known limitations** include a schedule reset after repeated failures, repeated backups for malformed preferences, and personal bests awarded for some alternative routes. The [P3 plan](docs/superpowers/plans/2026-12-13-p3-practice.md) addresses them before the personal trial.
 
-**Next:** the egui practice screens in P3 (see the P3 items in `docs/superpowers/notes/p1-followups.md`).
+[Roadmap and review checkpoints](PLAN.md) · [Interface direction](DESIGN.md)

@@ -1,6 +1,8 @@
 # Keyfluent — design
 
-_2026-11-25. Status: **approved by Samuel 2026-11-25.**_
+_Original design approved November 25, 2026. December 13 revision for review by Samuel, recorded by Codex (GPT-6.3-astra)._
+
+The [roadmap](../../../PLAN.md) records Samuel’s decisions on audience, binding mastery and visual review. The implementation details below are proposed for the alpha. Historical decisions in sections 11–12 remain context for the original design.
 
 Keyfluent is a free, open-source desktop app (Rust + egui; macOS, Windows, Linux) for learning
 keyboard shortcuts by doing. The app shows a **goal**, you press the keys that reach it, and
@@ -164,7 +166,7 @@ stay the same.
 
 ### 6.3 Cards and the learning flow
 
-**Card file format.** TOML files in `packs/tmux/cards/*.toml`, one file per category, compiled
+**Card file format.** TOML files in `crates/kf-tmux/cards/*.toml`, one file per category, compiled
 into the binary. Each card has:
 - `id`, `category`, `intent` (the goal sentence, e.g. "Split this pane side by side")
 - `start` (a named start-state fixture plus overrides)
@@ -181,13 +183,13 @@ Scenarios use the same format, with `components = [card ids]`.
 2. **Guided:** do it with the keys still visible.
 3. **Recall:** do it again from the intent alone.
 
-The first graded review comes in the same session, after a few other cards, so it tests real
-recall.
+Schedule the first graded review after two intervening items where possible. Keep introductions together. If the queue runs out, serve remaining reviews in order of readiness.
 
-**Session flow.** The **Today** screen shows reviews due, new cards available, and a big
-**Start** button (`Enter` works too). A session interleaves due reviews with new cards. Due
-reviews come first; new cards slot in every few reviews. It ends when nothing is due and no
-new cards remain, or whenever the learner pauses and quits. There is no timer.
+**Session flow.** Today shows due and available counts. There is no session timer. Pause and quit at any time.
+
+- **Quick practice** (Enter) selects up to five distinct eligible cards, oldest due first, filling vacancies with new cards. Introductions and retries share the original card’s place.
+- **Daily practice** uses the full eligible queue. In both scheduled modes introduce one new card after three reviews, or sooner when due reviews run out. Use the same daily new-card allowance across sessions.
+- **Free practice** lets the learner pick a topic and repeat cards untimed. No scheduled reviews, daily allowance, bests or speed samples change. Offer this when nothing is due or available.
 
 **New-card limit:** off by default (Samuel). **Preferences → Daily new cards:** a number, or
 "no limit".
@@ -203,12 +205,15 @@ new cards remain, or whenever the learner pauses and quits. There is no timer.
 4. **Layout and more:** break pane to window (`!`), swap panes (`{ }`), cycle layouts
    (`Space`), show pane numbers (`q`), resize (`C-arrows`), command prompt basics, list keys (`?`).
 
-Every binding in this list is checked against the stock tables when the pack is built.
+Check every shipped binding against the stock tables. In P4, vary active pane, layout, pane text and window names on familiar cards. Use a finite, reproducible set of start/goal pairs. Verify every variant starts unsolved, accepts its canonical route and still teaches the same command. Keep one scheduling identity per card.
 
 ### 6.4 Grading
 
-An attempt starts when the card appears and ends when the goal predicate becomes true or the
-attempt fails.
+Start active time after the prompt and terminal are first painted and ready for input. Freeze on pause or focus loss. Require explicit resume after focus loss. Exclude teaching, animation and feedback. Use active time for speed and timeout, wall time for scheduling. Free practice is the untimed learning mode.
+
+**Goal and shortcut are separate outcomes.** On every success, check the bindings actually executed against the target binding(s) resolved from the active tables. Allow extra keys and recovery. A successful route that bypasses the target earns “Correct” and a specific hint, e.g. “You selected window 3. This card practices Ctrl-b n for Next window.”
+
+Decision (Codex GPT-6.3-astra, not reviewed, 2026-12-13) — Keep alternate routes separate so the schedule reflects recall of the binding. Log an alternate success separately. Leave FSRS, shortcut best, speed samples and prerequisite credit unchanged. A due card stays due. A new card still needs a first graded shortcut review. Count its introduction once toward the day’s allowance. Offer one more unaided opportunity later in this session, within the shared retry limit. Never loop until the learner uses the target. Historical records with unknown routes stay intact.
 
 - **Any route that reaches the goal is correct.** After success, if the learner's route was
   longer than the canonical one, the app shows "Shortest: `C-b` `%`" as a hint.
@@ -218,22 +223,19 @@ attempt fails.
   and answering `confirm-before` with `y` are steps too.
 - **Fail conditions:**
   - more than `binding_keys + slack` **binding keys** without reaching the goal (slack defaults
-    to 3). Keys typed while a prompt, search or shell line is open don't count. So a
-    command-prompt route (`C-b :` then `splitw -h` `Enter`) costs 2 binding keys plus free typing,
-    and is never failed for length;
+    to 3). Inserted text is free. Editing, submit, cancel and confirmation keys count.
+    A command-prompt route (`C-b :` then `splitw -h` `Enter`) costs 3 binding keys.
+    Check the goal before failing for excess keys. A winning over-budget key earns Hard when the target was demonstrated;
   - the learner asks for the answer (**Show me**, an on-screen button or the pause menu; no
     keyboard key, since every key belongs to the simulator);
   - a timeout of 30 s.
-- **After a fail:** the start state resets, the canonical keys are shown and animated, and the
-  learner does it once with them visible. That retry isn't graded. The card comes back later in
-  the session.
+- **After a fail:** record Again once, reset, demonstrate the solution and let the learner repeat it with guidance. This correction is ungraded. Schedule a separate unaided review after three intervening items where possible, at most two delayed retries per card per session.
 - **Speed target per card:** `target = reaction + per_key × binding_keys + per_char × typed_chars`,
   defaults 1.2 s, 0.4 s and 0.15 s, computed from the canonical route. A slower alternate route,
-  such as the command prompt instead of a binding, is correct but usually grades Hard. That's
-  the intended nudge toward the binding. After 50 reviews, the reaction term adapts to the learner's own median, so slow
+  that still demonstrates the binding may earn Hard. After 50 successful timed shortcut reviews, the reaction term adapts to the learner's own median, so slow
   typists aren't punished forever. It can be adjusted in Preferences ("speed expectations:
   relaxed / normal / brisk").
-- **FSRS rating:**
+- **FSRS rating** for graded attempts (alternate successes receive no rating):
   - **Again:** failed, or used the hint
   - **Hard:** correct, but slower than 2 × target, or more than 2 extra keys
   - **Good:** correct, within 2 × target
@@ -256,16 +258,15 @@ All screens are fully keyboard-operable when not practicing, and work with the m
 Layout is designed for laptop and desktop screens (minimum window 1000 × 700). Visual design
 comes from `ui-ux:ux-plan` (§9).
 
-1. **Today:** the title screen (`DESIGN.md` §7): pack, due/new counts, Start, "days this month"
-   (no streak to lose). Launch plays a synthesized dial-up modem sound (skippable, can be off).
+1. **Today:** the title screen (`DESIGN.md` §7): pack, due/new counts, the three practice modes and “days this month” (no streak to lose). The provisional launch sound plays on first launch only, with skip and persistent mute.
 2. **Practice:**
    - top: the intent sentence, large;
    - centre: the simulated terminal (cell grid, monospace);
    - right or below: the goal picture, a miniature of the target state (hidden in wild mode);
    - bottom: the keystroke strip, a progress dot row for the session, the Pause button.
    - After each card: a short result flash (grade, time vs target, shortest route if different).
-     It advances automatically after ~1 s, or immediately on `Enter`.
-3. **Pause menu** (pause chord): Resume, Show me, Skip card, End session.
+     For routine success use ~1 s or Enter, with a manual-only option. Hold teaching feedback for acknowledgment. One dot per distinct card. Allow goal enlargement without consuming simulator keys.
+3. **Pause menu** (pause chord): Resume, Show me, Enlarge goal, Mute, Skip card, End session.
 4. **Progress:**
    - a mastery heatmap of every binding, grouped by category, colored by FSRS stability band
      (new / learning / young / mature);
@@ -274,7 +275,7 @@ comes from `ui-ux:ux-plan` (§9).
    - a 14-day forecast of due reviews.
    - Charts follow the `dataviz` skill rules.
 5. **Preferences:**
-   - **Learning:** daily new cards (default no limit), wild mode, speed expectations, scenario
+   - **Learning:** manual or automatic advance, daily new cards (default no limit), wild mode, speed expectations, scenario
      unlock threshold.
    - **Keys:** copy-mode keys (**vi** default; emacs available), Mac Option as Meta, pause chord.
    - **Bindings:** stock, or **Import custom bindings** (paste or open a `tmux list-keys`
@@ -310,8 +311,8 @@ comes from `ui-ux:ux-plan` (§9).
 - Location: the platform app-data directory (via the `directories` crate), e.g.
   `~/Library/Application Support/Keyfluent/`.
 - Files: `prefs.json`, `progress.json` (FSRS state per pack and card), `reviews.jsonl`
-  (append-only log), `bindings/<pack>.txt` (imported bindings). Written atomically (write
-  temp, then rename).
+  (append-only log), `bindings/<pack>.txt` (imported bindings). Replace snapshots atomically. The review log is append-only.
+- Hold a single writer guard before recovery or cleanup. On progress load failure, display a persistent read-only warning. Surface partial saves and prevent duplicate review writes.
 - Schema versioned (`"schema": 1`) with migrations in the core.
 - No other writes, no network, no logs containing anything but app errors.
 
@@ -405,10 +406,7 @@ MIT, public repo; PCOReader's development and build approach.
   failure budget; per-character speed term (§6.4).
 - Stock tables from tmux 3.4; curriculum limited to bindings unchanged across 3.0a–3.5; no `M-`
   cards in v1.
-- **Milestones:** the first build Samuel uses is the end of P3 (Today + Practice + FSRS with
-  the Basics cards, on the Mac). P4 adds copy mode, then sessions. Progress, Preferences,
-  import and wild mode (P5) and scenarios (P6) follow. Windows packaging and the `ux-audit`
-  gate belong to the v0.1 release (P7). Linux runs from `cargo` throughout.
+- **Milestones (revised December 13):** first Mac play at P3a, visual review after P3b, polished alpha and personal trial before curriculum expansion. See the [roadmap](../../../PLAN.md) for the revised order.
 - Repo public from the first commit: `samuelkordik/keyfluent`.
 - Samuel's real setup (2026-11-25): tmux 3.0a on trantor, no `tmux.conf` until today,
   `~/.tmux.conf` now sets `mode-keys vi`; stock prefix `C-b`.

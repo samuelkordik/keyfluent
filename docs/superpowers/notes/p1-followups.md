@@ -1,5 +1,7 @@
 # P1 follow-ups for later phases (from P1 reviews, 2026-11-25)
 
+> December 13 review draft · Codex (GPT-6.3-astra). The [P3 plan](../plans/2026-12-13-p3-practice.md) consolidates the alpha work. Task 5 supersedes Ruling 16’s Good cap for future implementation. The cap remains in P2 code. Keep the P4 and P5 notes below for later plans.
+
 ## Rulings made during P1 (controller)
 - Ruling 1: tokenizer — a standalone `\;` token (as `list-keys` prints it) separates commands within a binding; `;` inside quotes is literal; `{ … }` blocks are kept as one token and parsed as a nested command list where a command expects one — matches tmux's own syntax — cost if wrong: a few stock bindings parse to the wrong command (caught by the stock test).
 - Ruling 2: `pub struct PromptRequest { pub prompt: String, pub initial: String, pub template: Vec<CommandLine> }` in kf-tmux commands.rs (`initial` from `-I` with `#W`/`#S` already expanded; template substituted with `%%`) — the plan names the variant but not the type — cost if wrong: a rename in T6.
