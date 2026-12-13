@@ -1,12 +1,29 @@
 # Keyfluent status · December 13, 2026
 
-**P0–P2 complete on main. P3a is next.** See the [implementation handoff](PROGRESS-NOTES.md). **No P3 code has landed.** The desktop window shows the name and version. The separate key probe works. Practice is playable only through automated simulations so far.
+**P3a is playable. [Mac checkpoint A](MAC_AGENT.md) is pending.** The app opens the
+ungraded side-by-side split. Press Ctrl-B, release, then type %. Return replays a
+successful split. Reset restores the fixture after a wrong turn. On Mac, Cmd-Shift-P
+pauses and resumes. The separate key probe remains available.
 
-- The [Basics pack](crates/kf-tmux/cards/basics.toml) has 17 tested pane and window cards.
-- The [session tests](crates/kf-tmux/tests/session.rs) exercise grading, scheduling, save/reload and summaries. They are the P2 baseline. P3 changes how alternative solutions affect shortcut credit.
-- At code revision `c1c2632`, formatting, Clippy with warnings denied and all 211 workspace tests passed in the development container. The dependency audit was not rerun during the review.
-- The [Mac probe](reference/mac-key-probe-2026-11-25.md) checked raw events on one keyboard layout. Playable practice still needs hands-on verification.
+[Start](crates/kf-app/tests/snapshots/initial.png) · [Prefix](crates/kf-app/tests/snapshots/prefix.png) · [Success](crates/kf-app/tests/snapshots/success.png)
 
-**Known limitations** include a schedule reset after repeated failures, repeated backups for malformed preferences, and personal bests awarded for some alternative routes. The [P3 plan](docs/superpowers/plans/2026-12-13-p3-practice.md) addresses them before the personal trial.
+## Verification
 
-[Roadmap and review checkpoints](PLAN.md) · [Interface direction](DESIGN.md)
+Codex (GPT-6.3-astra) verified code revision `758cf51` in the Linux development container.
+Formatting, strict workspace Clippy, a locked desktop build and all 228 tests passed,
+including the three 1000 × 700 images in one snapshot test. To reproduce the full suite
+with the software renderer, run `bin/dev env XDG_RUNTIME_DIR=/tmp cargo test --workspace -- --include-ignored`.
+The default run skips the renderer comparison and still exercises keyboard replay.
+
+The storage tests cover eight consecutive Again grades, one-time preference repair,
+overlapping launches and interrupted saves. Windows rename errors were injected on Linux.
+Offline dependency bans, sources and licenses passed with a missing license metadata
+warning for rs-fsrs. The advisory database was unavailable offline.
+
+## Before P3b
+
+- Check the physical keyboard, pause, replay and readability on Mac. The [earlier probe](reference/mac-key-probe-2026-11-25.md) supplied test events. A real bare F5 immediately after a Ctrl tap can be mistaken for the Mission Control artifact.
+- The prototype uses the dark palette and egui fonts. It holds a writer lock and cleans stale snapshots. It does not load a daily queue, grade or save attempts.
+- All 17 [Basics cards](crates/kf-tmux/cards/basics.toml) have simulator tests. P3b will connect the learning loop and correct alternative-route mastery and best times. Keep kf-p3 open through the personal trial.
+
+[Roadmap](PLAN.md) · [Practice plan](docs/superpowers/plans/2026-12-13-p3-practice.md) · [Interface](DESIGN.md)

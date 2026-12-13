@@ -1,6 +1,6 @@
 # Keyfluent roadmap
 
-**December 13, 2026 · Implementation handoff · P3a next**
+**December 13, 2026 · P3a implemented · Mac checkpoint A next**
 [Current build](STATUS.md) · [P3 implementation plan](docs/superpowers/plans/2026-12-13-p3-practice.md) · [Product design](docs/superpowers/specs/2026-11-25-keyfluent-design.md) · [Interface](DESIGN.md)
 
 ## Decisions and proposed sequence
@@ -24,7 +24,7 @@ Decision (Codex GPT-6.3-astra, not reviewed, 2026-12-13) — Split P3 into four 
 
 ## Next · P3 Basics alpha
 
-One dashboard task, **kf-p3**, with four reviewable milestones. Only P3a is next for implementation in the next session. Keep the existing subagent-driven execution method. Revise later tasks as Mac feedback arrives.
+One dashboard task, **kf-p3**, with four reviewable milestones. The first card is playable. Complete [Mac checkpoint A](MAC_AGENT.md) before starting P3b. Keep the existing subagent-driven execution method. Revise later tasks as Mac feedback arrives.
 
 | Milestone | Deliverable | Exit check |
 |---|---|---|

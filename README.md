@@ -4,9 +4,11 @@ Keyfluent is an offline desktop shortcut trainer in development. Start with an i
 “split this pane side by side” and practice the keys in a simulated tmux session. The goal is
 to build fluency in a few minutes a day, with spaced repetition (FSRS) and local progress.
 
-**Current build (P2).** The simulator, 17 Basics cards and learning engine run in tests.
-The desktop app opens a placeholder window or a key probe. The playable practice interface
-is [planned for P3](docs/superpowers/plans/2026-12-13-p3-practice.md).
+**Current build (P3a).** The app opens one ungraded tmux drill. Press **Ctrl-B**,
+release both keys, then type **%** to split the pane side by side. Press **Return**
+to replay or click **Reset** to start over. Pause and resume with **Cmd-Shift-P**
+on Mac or **Ctrl-Shift-P** elsewhere. This drill leaves progress and review history
+unchanged. The full 17-card learning loop is planned for P3b.
 
 **Planned release.** A polished personal alpha on macOS comes first, followed by broader
 tmux lessons, custom bindings and public builds for macOS, Windows and Linux. Vim comes later.

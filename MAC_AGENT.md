@@ -47,7 +47,21 @@ allowed), then run `scripts/mac/verify.sh` again.
 3. If a step failed, **diagnose** (read-only): read the end of `build.log` in the run folder and
    the failing source files. Write the error, file and line, your best explanation and a suggested
    fix in the report. List **every** `error:` line, not only the first. Don't change code.
-4. **Key probe check (this round).** Run `killall Keyfluent 2>/dev/null; open -n dist/Keyfluent.app --args --key-probe`
+4. **Checkpoint A with Samuel.** Open the normal build with `open -n dist/Keyfluent.app`.
+   Record the active keyboard layout, macOS version and display scaling. At the initial
+   1000 × 700 window size, check whether the terminal text, status, goal divider and
+   instructions are legible. Ask Samuel to perform the following on the physical keyboard.
+
+   - Press Control-B and release both keys. Check the key strip and prefix indicator.
+   - Pause with Command-Shift-P. Type % while paused. The pane and prefix should stay
+     unchanged. Resume and type % once (Shift-5 on a US keyboard).
+   - Check for two side-by-side panes, one % in the strip and a clear success message.
+     Press Return and check that the terminal and strip reset. Repeat the split.
+   - Record any missing or duplicate inputs, unclear cues or clipping in a **Practice**
+     section in `<run>/report.md`. Distinguish hands-on results from automated checks.
+     Mark anything Samuel couldn't try as untested.
+
+   **Key probe check.** Run `killall Keyfluent 2>/dev/null; open -n dist/Keyfluent.app --args --key-probe`
    (`open` ignores `--args` when the app is already running, hence the `killall` and `-n`). The key
    probe window shows what the app receives for each key press. Press each of these, one at a
    time, and note exactly what the probe shows (key name, modifiers, text, anything odd, or
