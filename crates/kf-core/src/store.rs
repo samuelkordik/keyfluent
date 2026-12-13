@@ -145,23 +145,31 @@ impl Store {
 
     /// Missing or unreadable prefs load as the defaults. A field with an
     /// unknown or invalid value takes its default and the others load; the
-    /// original file is then copied aside so the value isn't lost.
+    /// original file is copied aside before repairing those fields on disk.
     pub fn load_prefs(&self, now: DateTime<Utc>) -> Loaded<Prefs> {
         let mut notes = Vec::new();
         let value = match self.read(PREFS) {
             Ok(None) => Prefs::default(),
             Ok(Some(bytes)) => match serde_json::from_slice(&bytes) {
-                Ok(serde_json::Value::Object(fields)) => {
+                Ok(serde_json::Value::Object(mut fields)) => {
                     let (prefs, bad) = Prefs::from_fields(&fields);
                     if !bad.is_empty() {
-                        for field in bad {
+                        for field in &bad {
                             notes.push(format!(
                                 "{PREFS}: {field} had an unreadable value; using the default"
                             ));
                         }
-                        notes.push(self.copy_aside(PREFS, now).unwrap_or_else(|e| {
-                            format!("{PREFS}: the original file could not be copied aside ({e})")
-                        }));
+                        match self.copy_aside(PREFS, now) {
+                            Ok(note) => {
+                                notes.push(note);
+                                if let Err(e) = self.repair_prefs(&mut fields, &prefs, &bad) {
+                                    notes.push(format!("{PREFS} could not be repaired ({e})"));
+                                }
+                            }
+                            Err(e) => notes.push(format!(
+                                "{PREFS}: the original file could not be copied aside ({e})"
+                            )),
+                        }
                     }
                     prefs
                 }
@@ -179,6 +187,28 @@ impl Store {
     }
 
     pub fn save_prefs(&self, prefs: &Prefs) -> Result<(), StoreError> {
+        self.write_prefs(prefs)
+    }
+
+    fn repair_prefs(
+        &self,
+        fields: &mut serde_json::Map<String, serde_json::Value>,
+        prefs: &Prefs,
+        bad: &[&str],
+    ) -> Result<(), StoreError> {
+        let corrected = serde_json::to_value(prefs).map_err(|source| StoreError::Encode {
+            name: PREFS,
+            source,
+        })?;
+        for &field in bad {
+            if let Some(value) = corrected.get(field) {
+                fields.insert(field.into(), value.clone());
+            }
+        }
+        self.write_prefs(fields)
+    }
+
+    fn write_prefs(&self, prefs: &impl Serialize) -> Result<(), StoreError> {
         let bytes = serde_json::to_vec_pretty(prefs).map_err(|source| StoreError::Encode {
             name: PREFS,
             source,
@@ -471,7 +501,7 @@ fn plausible(p: &CardProgress) -> bool {
     let count_ok = |n: i64| (0..=MAX_COUNT).contains(&n);
     let c = &p.fsrs;
     let scheduled_ok =
-        c.state == State::New || (c.stability >= 0.01 && (1.0..=10.0).contains(&c.difficulty));
+        c.state == State::New || (c.stability > 0.0 && (1.0..=10.0).contains(&c.difficulty));
     scheduled_ok
         && date_ok(c.due)
         && date_ok(c.last_review)
@@ -628,6 +658,62 @@ mod tests {
         );
         let kept = s.root.join(format!("prefs.json.bad-{ts}"));
         assert_eq!(fs::read_to_string(kept).unwrap(), text);
+    }
+
+    #[test]
+    fn bad_pref_repaired_once() {
+        let (_d, s) = store();
+        fs::create_dir_all(&s.root).unwrap();
+        let path = s.root.join(PREFS);
+        let text = r#"{"speed":"turbo","wild_mode":"always","future_option":[1,2]}"#;
+        fs::write(&path, text).unwrap();
+        let first = s.load_prefs(now());
+        assert_eq!(first.value.speed, Speed::Normal);
+        assert_eq!(first.value.wild_mode, WildMode::Always);
+        let second = Store::at(s.root.clone()).load_prefs(now() + chrono::Duration::minutes(1));
+        assert_eq!(second.value, first.value);
+        assert!(second.notes.is_empty(), "{:?}", second.notes);
+        let backup = format!("{PREFS}.bad-{}", now().timestamp());
+        assert_eq!(names(&s), vec![PREFS, &backup]);
+        assert_eq!(fs::read_to_string(s.root.join(backup)).unwrap(), text);
+        let repaired: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        assert_eq!(repaired["speed"], "normal");
+        assert_eq!(repaired["future_option"], serde_json::json!([1, 2]));
+    }
+
+    #[test]
+    fn failed_pref_backup_leaves_original_untouched() {
+        let (_d, s) = store();
+        fs::create_dir_all(&s.root).unwrap();
+        let path = s.root.join(PREFS);
+        let text = r#"{"speed":"turbo"}"#;
+        fs::write(&path, text).unwrap();
+        let base = format!("{PREFS}.bad-{}", now().timestamp());
+        File::create(s.root.join(&base)).unwrap();
+        for n in 1..=MAX_BAD_SUFFIX {
+            File::create(s.root.join(format!("{base}-{n}"))).unwrap();
+        }
+        let loaded = s.load_prefs(now());
+        assert!(loaded
+            .notes
+            .iter()
+            .any(|n| n.contains("could not be copied")));
+        assert_eq!(fs::read_to_string(path).unwrap(), text);
+    }
+
+    #[test]
+    fn failed_pref_repair_is_reported() {
+        let (_d, s) = store();
+        fs::create_dir_all(s.root.join(format!("{PREFS}.tmp-{}", std::process::id()))).unwrap();
+        let path = s.root.join(PREFS);
+        let text = r#"{"speed":"turbo"}"#;
+        fs::write(&path, text).unwrap();
+        let loaded = s.load_prefs(now());
+        assert!(loaded
+            .notes
+            .iter()
+            .any(|n| n.contains("could not be repaired")));
+        assert_eq!(fs::read_to_string(path).unwrap(), text);
     }
 
     #[test]
@@ -819,6 +905,38 @@ mod tests {
         card.fsrs.stability = stability;
         card.fsrs.difficulty = difficulty;
         card
+    }
+
+    #[test]
+    fn repeated_again_survives_reload() {
+        let (_d, s) = store();
+        let scheduler = Scheduler::new();
+        let mut card = None;
+        for minute in 0..8 {
+            let at = now() + chrono::Duration::minutes(minute);
+            card = Some(scheduler.review(card.as_ref(), &graded(Grade::Again), at).0);
+        }
+        let card = card.unwrap();
+        assert!(card.fsrs.stability > 0.0 && card.fsrs.stability < 0.01);
+        let mut progress = Progress::default();
+        progress
+            .packs
+            .entry("tmux".into())
+            .or_default()
+            .insert("split-horizontal".into(), card);
+        s.save_progress(&progress).unwrap();
+        let loaded = Store::at(s.root.clone())
+            .load_progress(now() + chrono::Duration::minutes(8))
+            .unwrap();
+        assert!(loaded.notes.is_empty(), "{:?}", loaded.notes);
+        assert_eq!(loaded.value, progress);
+    }
+
+    #[test]
+    fn invalid_review_stability_is_rejected() {
+        for value in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert!(!plausible(&review_card(value, 5.0)));
+        }
     }
 
     #[test]
