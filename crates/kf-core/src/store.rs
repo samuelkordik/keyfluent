@@ -1,6 +1,7 @@
 //! Prefs, progress and the review log on disk (spec §6.8).
 //!
-//! Three files live in the store's folder: `prefs.json`, `progress.json`
+//! Hold the file returned by [`Store::try_lock`] before loading or writing live
+//! data. The three data files are `prefs.json`, `progress.json`
 //! (`"schema": 1`) and the append-only `reviews.jsonl`. Whole-file writes are
 //! atomic (temp file, sync, rename). A file that can't be read is moved aside
 //! as `<name>.bad-<unix-seconds>`, never deleted, and the load says so in its
@@ -104,6 +105,10 @@ pub struct Loaded<T> {
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
+    #[error(
+        "Keyfluent is already running. Switch to the open window or quit that copy and try again."
+    )]
+    AlreadyOpen,
     #[error("{}: {source}", path.display())]
     Io { path: PathBuf, source: io::Error },
     #[error("could not encode {name}: {source}")]
@@ -141,6 +146,47 @@ impl Store {
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// Acquire the writer lock and remove interrupted snapshots. Keep the
+    /// handle open through the last save. The lock file itself stays in place
+    /// so competing launches always lock the same file.
+    pub fn try_lock(&self) -> Result<File, StoreError> {
+        fs::create_dir_all(&self.root).map_err(io_err(&self.root))?;
+        let path = self.root.join("writer.lock");
+        let file = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(&path)
+            .map_err(io_err(&path))?;
+        file.try_lock().map_err(|error| match error {
+            fs::TryLockError::WouldBlock => StoreError::AlreadyOpen,
+            fs::TryLockError::Error(source) => io_err(&path)(source),
+        })?;
+        self.cleanup_stale()?;
+        Ok(file)
+    }
+
+    /// Only call while holding the writer lock, before any new writes.
+    pub fn cleanup_stale(&self) -> Result<(), StoreError> {
+        for entry in fs::read_dir(&self.root).map_err(io_err(&self.root))? {
+            let entry = entry.map_err(io_err(&self.root))?;
+            let name = entry.file_name();
+            let Some((PREFS | PROGRESS, pid)) = name.to_str().and_then(|s| s.split_once(".tmp-"))
+            else {
+                continue;
+            };
+            if pid.starts_with(['+', '0']) || pid.parse::<u32>().is_err() {
+                continue;
+            }
+            let path = entry.path();
+            if entry.file_type().map_err(io_err(&path))?.is_file() {
+                fs::remove_file(&path).map_err(io_err(&path))?;
+            }
+        }
+        Ok(())
     }
 
     /// Missing or unreadable prefs load as the defaults. A field with an
@@ -431,15 +477,38 @@ impl Store {
     /// Write `name` so that it holds either the old or the new bytes, never
     /// a mix: temp file in the same folder, sync, rename over.
     fn write_atomic(&self, name: &str, bytes: &[u8]) -> Result<(), StoreError> {
+        self.write_atomic_with(name, bytes, cfg!(windows), |from, to| fs::rename(from, to))
+    }
+
+    fn write_atomic_with(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        windows: bool,
+        mut rename: impl FnMut(&Path, &Path) -> io::Result<()>,
+    ) -> Result<(), StoreError> {
         fs::create_dir_all(&self.root).map_err(io_err(&self.root))?;
         let tmp = self.root.join(format!("{name}.tmp-{}", std::process::id()));
         let target = self.root.join(name);
+        let mut file = File::create_new(&tmp).map_err(io_err(&tmp))?;
         let result = (|| {
-            let mut file = File::create(&tmp).map_err(io_err(&tmp))?;
             file.write_all(bytes).map_err(io_err(&tmp))?;
             file.sync_all().map_err(io_err(&tmp))?;
             drop(file);
-            fs::rename(&tmp, &target).map_err(io_err(&target))
+            // Windows sharing and lock violations can clear when another
+            // reader closes its handle. Leave the original snapshot in place.
+            let mut retries = 0;
+            loop {
+                match rename(&tmp, &target) {
+                    Err(e)
+                        if windows && retries < 2 && matches!(e.raw_os_error(), Some(32 | 33)) =>
+                    {
+                        retries += 1;
+                        std::thread::sleep(Duration::from_millis(10));
+                    }
+                    result => return result.map_err(io_err(&target)),
+                }
+            }
         })();
         if result.is_err() {
             let _ = fs::remove_file(&tmp);
@@ -543,6 +612,91 @@ mod tests {
             .collect();
         v.sort();
         v
+    }
+
+    #[test]
+    fn second_open_cannot_recover_or_clean() {
+        let (_d, first) = store();
+        let guard = first.try_lock().unwrap();
+        let tmp = first.root.join("progress.json.tmp-42");
+        fs::write(&tmp, "in flight").unwrap();
+        fs::write(first.root.join(PREFS), "{").unwrap();
+        let before = names(&first);
+        let second = Store::at(first.root.clone());
+        let open = || {
+            let guard = second.try_lock()?;
+            Ok::<_, StoreError>((guard, second.load_prefs(now())))
+        };
+        assert!(matches!(open(), Err(StoreError::AlreadyOpen)));
+        assert_eq!(names(&first), before);
+        assert_eq!(fs::read_to_string(&tmp).unwrap(), "in flight");
+        drop(guard);
+        let (_guard, recovered) = open().unwrap();
+        assert!(!tmp.exists());
+        assert!(!recovered.notes.is_empty());
+    }
+
+    #[test]
+    fn cleanup_preserves_unrelated_files() {
+        let (_d, s) = store();
+        let _guard = s.try_lock().unwrap();
+        for name in [
+            PREFS,
+            PROGRESS,
+            REVIEWS,
+            "prefs.json.bad-42",
+            "notes.tmp-123",
+            "prefs.json.tmp-",
+            "prefs.json.tmp-12.bak",
+            "progress.json.tmp-+12",
+            "progress.json.tmp-001",
+            "reviews.jsonl.tmp-42",
+        ] {
+            fs::write(s.root.join(name), "keep").unwrap();
+        }
+        fs::create_dir(s.root.join("prefs.json.tmp-45")).unwrap();
+        let keep = names(&s);
+        for name in ["prefs.json.tmp-42", "progress.json.tmp-123"] {
+            fs::write(s.root.join(name), "stale").unwrap();
+        }
+        s.cleanup_stale().unwrap();
+        assert_eq!(names(&s), keep);
+    }
+
+    #[test]
+    fn rename_retries_are_bounded() {
+        let (_d, s) = store();
+        let _guard = s.try_lock().unwrap();
+        for (windows, code, failures, expected_calls) in [
+            (true, 32, 2, 3), // sharing violation, then success
+            (true, 32, 4, 3),
+            (true, 33, 4, 3), // lock violation
+            (true, 2, 4, 1),
+            (false, 32, 4, 1),
+        ] {
+            fs::write(s.root.join(PROGRESS), "old").unwrap();
+            let before = names(&s);
+            let mut calls = 0;
+            let result = s.write_atomic_with(PROGRESS, b"new", windows, |from, to| {
+                calls += 1;
+                if calls <= failures {
+                    return Err(io::Error::from_raw_os_error(code));
+                }
+                fs::rename(from, to)
+            });
+            assert_eq!(calls, expected_calls);
+            let expected = if calls > failures {
+                result.unwrap();
+                "new"
+            } else {
+                assert!(
+                    matches!(result, Err(StoreError::Io { source, .. }) if source.raw_os_error() == Some(code))
+                );
+                "old"
+            };
+            assert_eq!(fs::read_to_string(s.root.join(PROGRESS)).unwrap(), expected);
+            assert_eq!(names(&s), before);
+        }
     }
 
     fn sample_progress() -> Progress {
