@@ -9,6 +9,10 @@ services:
       - .:/workspace
       - cargo-registry:/opt/rust/cargo/registry
     working_dir: /workspace
+    # Rootless Docker needs CONTAINER_USER=0:0 (in .env) to write the workspace.
+    user: "${CONTAINER_USER:-dev}"
+    environment:
+      HOME: /home/dev
     stdin_open: true
     tty: true
 volumes:
