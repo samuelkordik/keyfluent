@@ -9,6 +9,7 @@ pub mod input;
 pub mod probe;
 mod terminal;
 mod theme;
+mod whats_new;
 use input::{Action, Input};
 use theme::*;
 
@@ -22,6 +23,7 @@ pub struct KeyfluentApp {
     drill: Result<Drill, String>,
     input: Option<Input>,
     paused: bool,
+    news: bool,
 }
 
 impl Default for KeyfluentApp {
@@ -39,6 +41,7 @@ impl Default for KeyfluentApp {
             drill,
             input: None,
             paused: false,
+            news: false,
         }
     }
 }
@@ -58,7 +61,8 @@ impl eframe::App for KeyfluentApp {
             Input::defaults(ctx.os() == egui::os::OperatingSystem::Mac)
         });
         let now = Duration::from_secs_f64(ctx.input(|i| i.time));
-        if ctx.current_pass_index() == 0 {
+        // While What's New is open, keys belong to it, not to the simulator.
+        if ctx.current_pass_index() == 0 && !self.news {
             for event in ctx.input(|i| i.raw.events.clone()) {
                 match input.feed(&event) {
                     Some(Action::Pause) => self.paused = !self.paused,
@@ -134,8 +138,18 @@ impl eframe::App for KeyfluentApp {
                         drill.reset();
                         ctx.request_repaint();
                     }
+                    let right = egui::Layout::right_to_left(egui::Align::Center);
+                    ui.with_layout(right, |ui| {
+                        if button(ui, &format!("What’s New v{}", whats_new::VERSION)) {
+                            self.news = !self.news;
+                            ctx.request_repaint();
+                        }
+                    });
                 });
             });
+        if self.news {
+            whats_new::window(&ctx, &mut self.news);
+        }
     }
 }
 
