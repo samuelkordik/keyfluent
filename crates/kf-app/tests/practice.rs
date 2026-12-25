@@ -88,6 +88,22 @@ fn reset_and_resume_do_not_capture_simulator_keys() {
 }
 
 #[test]
+fn whats_new_opens_without_sending_keys_to_the_drill() {
+    let mut h = practice();
+    h.run_steps(2);
+    let link = format!("What’s New v{}", env!("CARGO_PKG_VERSION"));
+    h.get_by_label(&link).click();
+    h.run_steps(3);
+    h.get_by_label_contains("You have version");
+    press(&mut h, Key::B, Modifiers::CTRL, None);
+    assert!(h.query_by_label("Prefix on").is_none());
+    press(&mut h, Key::Escape, Modifiers::NONE, None);
+    assert!(h.query_by_label_contains("You have version").is_none());
+    press(&mut h, Key::B, Modifiers::CTRL, None);
+    h.get_by_label("Prefix on");
+}
+
+#[test]
 #[ignore = "compare PNGs on the Linux software renderer in bin/dev"]
 #[allow(clippy::unwrap_used)]
 fn practice_snapshots() {
